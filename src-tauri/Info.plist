@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>AudioBridge needs System Audio Recording access to capture system audio and route it to your chosen output device.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>AudioBridge uses audio input access when capturing from a virtual loopback device such as BlackHole on macOS versions older than 14.2.</string>
+</dict>
+</plist>

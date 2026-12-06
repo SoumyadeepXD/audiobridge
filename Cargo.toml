@@ -1,0 +1,39 @@
+[package]
+name = "audiobridge"
+version = "0.1.0"
+edition = "2021"
+description = "System-wide audio capture and routing engine (WASAPI loopback / macOS virtual device) with drift-compensated resampling, EQ and volume."
+
+[dependencies]
+cpal = "0.15"
+ringbuf = "0.4"
+anyhow = "1"
+clap = { version = "~4.4", features = ["derive"] }
+ctrlc = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+coreaudio-sys = "0.2"
+core-foundation-sys = "0.8"
+libc = "0.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.54", features = [
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_Multimedia",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
