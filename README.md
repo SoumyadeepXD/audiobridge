@@ -4,6 +4,13 @@ AudioBridge is a lightweight system-wide audio router for Windows and macOS buil
 
 > **Important:** AudioBridge is **not a DAC**. It routes system audio to your chosen output; output quality—including the 3.5 mm headphone jack—is set by your selected hardware device.
 
+## Download
+
+Prebuilt installers for **macOS** (Universal `.dmg` for Apple Silicon & Intel) and **Windows** (`.exe` / `.msi` for x64) are published on the [GitHub Releases](https://github.com/SoumyadeepXD/audiobridge/releases/latest) page:
+
+- **macOS:** Download the `.dmg`, drag **AudioBridge.app** into **Applications**. Because release builds use ad-hoc signing (`-`) without an Apple Developer certificate, right-click **AudioBridge.app → Open** (or allow it under **System Settings → Privacy & Security → Open Anyway**) on first launch.
+- **Windows:** Download the `-setup.exe` (or `.msi`) installer. If Windows Defender SmartScreen appears on an unsigned build, choose **More info → Run anyway**.
+
 ## How Routing Works Per OS
 
 ### Windows 10 / 11

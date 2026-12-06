@@ -6,6 +6,14 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag (e.g. v0.1.0) to publish GitHub Release assets"
+        required: false
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   check-and-test:
@@ -89,28 +97,35 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Import macOS signing certificate (when configured)
-        if: matrix.os == 'macos-latest' && secrets.APPLE_CERTIFICATE != ''
+      - name: Configure macOS signing (ad-hoc by default unless certificate secrets exist)
+        if: matrix.os == 'macos-latest'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          SIGNING_ID: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
-          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
-          CERT_PATH="$RUNNER_TEMP/certificate.p12"
-          echo -n "$APPLE_CERTIFICATE" | base64 --decode -o "$CERT_PATH"
-          security create-keychain -p "temp-pass" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "temp-pass" "$KEYCHAIN_PATH"
-          security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security list-keychains -d user -s "$KEYCHAIN_PATH"
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+            CERT_PATH="$RUNNER_TEMP/certificate.p12"
+            echo -n "$APPLE_CERTIFICATE" | base64 --decode -o "$CERT_PATH"
+            security create-keychain -p "temp-pass" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "temp-pass" "$KEYCHAIN_PATH"
+            security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH"
+          else
+            echo "No APPLE_CERTIFICATE secret configured; building with ad-hoc signature (-)."
+          fi
+          if [ -n "$SIGNING_ID" ]; then
+            echo "APPLE_SIGNING_IDENTITY=$SIGNING_ID" >> "$GITHUB_ENV"
+          else
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+          fi
 
       - name: Build Tauri bundles
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # macOS code signing & notarization placeholders (configure in repository secrets;
-          # falls back to ad-hoc "-" on macOS so Info.plist and entitlements stay bound):
-          APPLE_SIGNING_IDENTITY: ${{ matrix.os == 'macos-latest' && (secrets.APPLE_SIGNING_IDENTITY || '-') || '' }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -133,3 +148,31 @@ jobs:
           name: audiobridge-macos-universal
           path: |
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+  release:
+    name: Publish GitHub Release
+    needs: build-desktop
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Collect installers
+        run: |
+          mkdir -p release-assets
+          find release-artifacts -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" \) -exec mv -t release-assets/ {} +
+          ls -lh release-assets
+
+      - name: Publish Release Assets
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          name: AudioBridge ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          generate_release_notes: true
+          files: release-assets/*
